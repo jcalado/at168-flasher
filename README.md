@@ -20,7 +20,7 @@ Raw `.bin` files are still flashed at 0x08004000.
 # Web flasher
 
 `docs/` contains a browser version (flash firmware, backup and restore
-calibration, install license) built on the Web Serial API. It needs Chrome or Edge and must
+calibration) built on the Web Serial API. It needs Chrome or Edge and must
 be served over https or from localhost. On Android, Chrome lists no wired
 serial ports on most phones, so the page talks to the radio's built-in USB
 (CDC-ACM, `2e3c:5740`) over WebUSB instead; connect it with a USB-C OTG cable.

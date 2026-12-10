@@ -73,15 +73,6 @@ RESTORE_MARKER.set([0x55, 0x55, 0xAA, 0xAA], CHUNK - 4);
 // Region name -> the file input that supplies it.
 const RESTORE_INPUTS = { 'calibration': 'rst-calib', 'device-info': 'rst-dev' };
 
-// ----------------------------------------------------------------------------
-// License install protocol (PROGRAM / WRITE)
-// ----------------------------------------------------------------------------
-const LICENSE_BAUD = 4000000;
-const LICENSE_SIZE = 96;
-const LICENSE_ADDRESS = 0x2EC0000;
-const LICENSE_CHUNK = 16;
-const LICENSE_TIMEOUT = 1000;    // ms
-
 const ACK = 0x06;
 const NAK = 0x15;
 
@@ -94,7 +85,6 @@ class Timeout extends Error {}
 const state = {
   port: null,
   firmware: null,     // {name, size, segments: [{address, data, name}]}
-  license: null,      // {name, data: Uint8Array}
   restore: {},        // region name -> {name, data: Uint8Array}
   busy: false,
   cancel: false,      // set by any Cancel button; checked by the running job
@@ -431,8 +421,6 @@ function updateControls() {
   for (const id of Object.values(RESTORE_INPUTS)) $(`${id}-file`).disabled = busy;
   $('rst-button').disabled = busy || !portOk
     || READ_REGIONS.some(([, , name]) => !state.restore[name]);
-  $('lic-file').disabled = busy;
-  $('lic-button').disabled = busy || !portOk || !state.license;
 }
 
 // Wraps a long-running job: takes the shared lock, toggles the job's cancel
@@ -628,30 +616,6 @@ async function onFirmwareSelected() {
     for (const seg of fw.segments) log(`  ${seg.name}: ${hex8(seg.address)}, ${seg.data.length} bytes`);
   }
   if (!warnings.length) log(`Loaded firmware "${fw.name}" (${fw.size} bytes${count}).`, 'ok');
-  updateControls();
-}
-
-async function onLicenseSelected() {
-  let lic;
-  try {
-    lic = await readFile($('lic-file'));
-  } catch (e) {
-    log(`Error loading license: ${e.message}`, 'error');
-    return;
-  }
-  state.license = null;
-  $('lic-label').textContent = '(none selected)';
-  if (!lic) { updateControls(); return; }
-
-  if (lic.data.length !== LICENSE_SIZE) {
-    log(`Invalid license file: ${lic.data.length} bytes (expected ${LICENSE_SIZE}).`, 'error');
-    $('lic-label').textContent = '(invalid file)';
-    updateControls();
-    return;
-  }
-  state.license = lic;
-  $('lic-label').textContent = `${lic.name} (${lic.data.length} bytes)`;
-  log(`Loaded license "${lic.name}" (${lic.data.length} bytes).`, 'ok');
   updateControls();
 }
 
@@ -1028,74 +992,6 @@ async function restore() {
 }
 
 // ----------------------------------------------------------------------------
-// License install
-// ----------------------------------------------------------------------------
-async function installLicense() {
-  const lic = state.license;
-  await runJob('lic-cancel', async () => {
-    const progress = $('lic-progress');
-    const status = $('lic-status');
-    progress.value = 0;
-    status.textContent = '';
-
-    const link = await openLink(LICENSE_BAUD);
-    if (!link) return;
-    try {
-      log('Entering programming mode...');
-      await link.send(ascii('PROGRAM'));
-      if (!equalBytes(await link.tryRecv(3, LICENSE_TIMEOUT), [0x51, 0x58, ACK])) {
-        log('Failed to start programming mode!', 'error');
-        return;
-      }
-      log('Programming mode acknowledged.', 'ok');
-
-      log('Writing license...');
-      const total = lic.data.length;
-      const start = performance.now();
-      for (let offset = 0; offset < total;) {
-        if (state.cancel) {
-          log('License install cancelled by user.', 'warn');
-          return;
-        }
-        const chunk = Math.min(total - offset, LICENSE_CHUNK);
-        const address = LICENSE_ADDRESS + offset;
-
-        // 'W' | addr (BE u32) | len | data | checksum | 0x06
-        const packet = new Uint8Array(1 + 4 + 1 + chunk + 2);
-        packet[0] = 0x57;
-        new DataView(packet.buffer).setUint32(1, address, false);
-        packet[5] = chunk;
-        packet.set(lic.data.subarray(offset, offset + chunk), 6);
-        packet[6 + chunk] = sum(packet.subarray(1, 6 + chunk)) & 0xFF;
-        packet[7 + chunk] = ACK;
-
-        await link.send(packet);
-        const ack = await link.tryRecv(1, LICENSE_TIMEOUT);
-        if (!ack || ack[0] !== ACK) {
-          log(`Failed to write license at ${hex8(address)}!`, 'error');
-          return;
-        }
-
-        offset += chunk;
-        progress.value = offset / total;
-        status.textContent = `${(offset / total * 100).toFixed(1)}% (${offset}/${total})`;
-      }
-
-      await link.send(ascii('END'));
-
-      const elapsed = (performance.now() - start) / 1000;
-      status.textContent = 'Complete';
-      log(`License install complete! Wrote ${total} bytes in ${fmtEta(elapsed)}.`, 'ok');
-    } catch (e) {
-      if (e instanceof Cancelled) log('License install cancelled by user.', 'warn');
-      else log(`License install failed: ${e.message}`, 'error');
-    } finally {
-      await link.close();
-    }
-  });
-}
-
-// ----------------------------------------------------------------------------
 // Wiring
 // ----------------------------------------------------------------------------
 // Tab bar: click or arrow keys switch panes.
@@ -1140,15 +1036,13 @@ async function init() {
     if (port) log(`Selected ${describePort(port)}.`);
   });
   $('fw-file').addEventListener('change', onFirmwareSelected);
-  $('lic-file').addEventListener('change', onLicenseSelected);
   for (const [region, id] of Object.entries(RESTORE_INPUTS)) {
     $(`${id}-file`).addEventListener('change', () => onRestoreSelected(region));
   }
   $('rst-button').addEventListener('click', restore);
   $('fw-button').addEventListener('click', flash);
   $('calib-button').addEventListener('click', backup);
-  $('lic-button').addEventListener('click', installLicense);
-  for (const id of ['fw-cancel', 'calib-cancel', 'lic-cancel']) {
+  for (const id of ['fw-cancel', 'calib-cancel']) {
     $(id).addEventListener('click', () => { state.cancel = true; });
   }
 

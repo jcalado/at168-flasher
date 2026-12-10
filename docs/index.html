@@ -226,7 +226,6 @@
   <nav class="tabbar" role="tablist">
     <button class="tab" role="tab" id="tab-btn-fw" aria-controls="tab-fw" aria-selected="true">Flash firmware</button>
     <button class="tab" role="tab" id="tab-btn-calib" aria-controls="tab-calib" aria-selected="false" tabindex="-1">Calibration</button>
-    <button class="tab" role="tab" id="tab-btn-lic" aria-controls="tab-lic" aria-selected="false" tabindex="-1">Install license</button>
   </nav>
 
   <section id="tab-fw" class="pane" role="tabpanel" aria-labelledby="tab-btn-fw">
@@ -290,24 +289,6 @@
     <div id="calib-status" class="status"></div>
   </section>
 
-  <section id="tab-lic" class="pane" role="tabpanel" aria-labelledby="tab-btn-lic" hidden>
-    <p class="hint">Writes a license blob to the radio.</p>
-    <div class="grid">
-      <span>License</span>
-      <div class="group">
-        <input type="file" id="lic-file" class="file-input" accept=".bin,application/octet-stream">
-        <label for="lic-file" class="btn">Browse...</label>
-        <span id="lic-label" class="file-label ellipsis">(none selected)</span>
-      </div>
-    </div>
-    <div class="actions">
-      <button id="lic-button" class="btn big w-150" disabled>Install License</button>
-      <button id="lic-cancel" class="btn big w-90" disabled>Cancel</button>
-    </div>
-    <progress id="lic-progress" value="0" max="1"></progress>
-    <div id="lic-status" class="status"></div>
-  </section>
-
   <div class="separator"></div>
 
   <div class="log-header">
@@ -329,6 +310,6 @@
   </form>
 </dialog>
 
-<script src="flasher.js?v=9a0696d"></script>
+<script src="flasher.js?v=a9f1d05"></script>
 </body>
 </html>
