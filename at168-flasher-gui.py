@@ -29,7 +29,7 @@ import serial
 import serial.tools.list_ports
 
 # Keep in sync with the release tag and the title in docs/index.html.
-VERSION = '1.0.0'
+VERSION = '1.0.1'
 
 # ----------------------------------------------------------------------------
 # Flashing protocol (UPDATE / WRITE)
