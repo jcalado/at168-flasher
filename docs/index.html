@@ -225,14 +225,16 @@
   <nav class="tabbar" role="tablist">
     <button class="tab" role="tab" id="tab-btn-fw" aria-controls="tab-fw" aria-selected="true">Flash firmware</button>
     <button class="tab" role="tab" id="tab-btn-calib" aria-controls="tab-calib" aria-selected="false" tabindex="-1">Backup calibration</button>
+    <button class="tab" role="tab" id="tab-btn-rst" aria-controls="tab-rst" aria-selected="false" tabindex="-1">Restore calibration</button>
     <button class="tab" role="tab" id="tab-btn-lic" aria-controls="tab-lic" aria-selected="false" tabindex="-1">Install license</button>
   </nav>
 
   <section id="tab-fw" class="pane" role="tabpanel" aria-labelledby="tab-btn-fw">
+    <p class="hint">Pick a .bin, an official firmware .zip, or the .CDD and .CDI (and .spi) together.</p>
     <div class="grid">
       <span>Firmware</span>
       <div class="group">
-        <input type="file" id="fw-file" class="file-input" accept=".cdd">
+        <input type="file" id="fw-file" class="file-input" accept=".bin,.zip,.cdd,.cdi,.spi" multiple>
         <label for="fw-file" class="btn">Browse...</label>
         <span id="fw-label" class="file-label ellipsis">(none selected)</span>
       </div>
@@ -264,6 +266,30 @@
     <div id="calib-status" class="status"></div>
   </section>
 
+  <section id="tab-rst" class="pane" role="tabpanel" aria-labelledby="tab-btn-rst" hidden>
+    <p class="hint">Writes a calibration backup back to the radio.</p>
+    <p class="hint muted">Radio must be in update mode: power off, hold PTT+PF2, power on.</p>
+    <div class="grid">
+      <span>Calibration</span>
+      <div class="group">
+        <input type="file" id="rst-calib-file" class="file-input" accept=".bin,application/octet-stream">
+        <label for="rst-calib-file" class="btn">Browse...</label>
+        <span id="rst-calib-label" class="file-label ellipsis">(none selected)</span>
+      </div>
+      <span>Device-info</span>
+      <div class="group">
+        <input type="file" id="rst-dev-file" class="file-input" accept=".bin,application/octet-stream">
+        <label for="rst-dev-file" class="btn">Browse...</label>
+        <span id="rst-dev-label" class="file-label ellipsis">(none selected)</span>
+      </div>
+    </div>
+    <div class="actions">
+      <button id="rst-button" class="btn big w-170" disabled>Restore calibration</button>
+    </div>
+    <progress id="rst-progress" value="0" max="1"></progress>
+    <div id="rst-status" class="status"></div>
+  </section>
+
   <section id="tab-lic" class="pane" role="tabpanel" aria-labelledby="tab-btn-lic" hidden>
     <p class="hint">Writes a license blob to the radio.</p>
     <div class="grid">
@@ -292,17 +318,17 @@
 </main>
 
 <dialog id="confirm-dialog">
-  <div class="dialog-title">Confirm flash</div>
+  <div id="confirm-title" class="dialog-title">Confirm flash</div>
   <form method="dialog" class="dialog-body">
     <pre id="confirm-text"></pre>
     <div class="separator"></div>
     <div class="group">
-      <button value="ok" class="btn">Flash</button>
+      <button id="confirm-ok" value="ok" class="btn">Flash</button>
       <button value="cancel" class="btn" autofocus>Cancel</button>
     </div>
   </form>
 </dialog>
 
-<script src="flasher.js?v=7fd48e2"></script>
+<script src="flasher.js?v=6971ab0"></script>
 </body>
 </html>

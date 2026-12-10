@@ -6,10 +6,21 @@
 
 This lets you flash raw (custom) firmware to the AnyTone D168UV. It might work with other AnyTone models, but not tested. Base address is assumed to be 0x08004000. It was tested on Windows only.
 
+It also accepts official firmware packages (`.CDD` + `.CDI` + `.spi`, as
+shipped by AnyTone). Official images are split into several segments that go
+to different flash addresses (usually 0x08004000 and 0x08020000); the `.CDI`
+lists them, so it must sit next to the `.CDD` with the same name. Pass any of
+the package files and the rest are found automatically:
+
+    python at168-flasher.py COM3 DL168UV_V1.08b_20251017.CDD
+
+The model in the `.spi` is checked and anything not for the D168UV is refused.
+Raw `.bin` files are still flashed at 0x08004000.
+
 # Web flasher
 
-`docs/` contains a browser version (flash firmware, backup calibration,
-install license) built on the Web Serial API. It needs Chrome or Edge and must
+`docs/` contains a browser version (flash firmware, backup and restore
+calibration, install license) built on the Web Serial API. It needs Chrome or Edge and must
 be served over https or from localhost. On Android, Chrome lists no wired
 serial ports on most phones, so the page talks to the radio's built-in USB
 (CDC-ACM, `2e3c:5740`) over WebUSB instead; connect it with a USB-C OTG cable.
@@ -17,7 +28,18 @@ serial ports on most phones, so the page talks to the radio's built-in USB
     cd docs
     python -m http.server 8000
 
-Then open http://localhost:8000 and click **Select port...**.
+Then open http://localhost:8000 and click **Select port...**. For official
+firmware, pick the `.zip` as downloaded, or select the `.CDD`, `.CDI` and `.spi`
+together.
+
+# Restoring calibration
+
+Both the desktop GUI and the web flasher can write a calibration backup (the
+2048-byte `-calibration.bin` and 512-byte `-device-info.bin` files made by
+**Backup calibration**) back to the radio from the **Restore calibration**
+tab. The radio must be in update mode first: power it off, hold PTT+PF2 and
+power it on. Power-cycle the radio when the restore finishes. Only restore a
+backup taken from the same radio.
 
 # Running from source
 
