@@ -44,6 +44,13 @@ const EXPECTED_MODEL = 'D168UV';
 // ----------------------------------------------------------------------------
 const CALIB_BAUD = 921600;
 const CALIB_TIMEOUT = 3000;      // ms, reset whenever data arrives
+// In normal mode the radio often answers the first PROGRAM after power-on
+// with a burst of unrelated status frames (84 A9 61 ...) and no ACK; only a
+// repeated PROGRAM gets 'QX\x06'. So wait for the ACK at the end of whatever
+// arrives, and resend if it does not come.
+const PROGRAM_ACK = [0x51, 0x58, 0x06];
+const PROGRAM_TRIES = 5;
+const PROGRAM_WAIT = 1000;       // ms to wait for the ACK per try
 const READ_CHUNK = 128;
 const EXPECTED_DEVICE_ID = new Uint8Array([
   ...new TextEncoder().encode('ID168UV'), 0x00,
@@ -189,6 +196,27 @@ class Link {
     const out = this.buf.slice(0, n);
     this.buf = this.buf.slice(n);
     return out;
+  }
+
+  // Waits until the received data ends with `tail`, then discards it all and
+  // returns null. On timeout, returns (and discards) whatever arrived instead.
+  async recvTail(tail, timeoutMs) {
+    const deadline = performance.now() + timeoutMs;
+    const endsWithTail = () => this.buf.length >= tail.length
+      && tail.every((v, i) => this.buf[this.buf.length - tail.length + i] === v);
+    while (!endsWithTail()) {
+      if (state.cancel) throw new Cancelled();
+      if (this.error) throw this.error;
+      const remaining = deadline - performance.now();
+      if (remaining <= 0) break;
+      await new Promise((resolve) => {
+        const t = setTimeout(() => { this.waiter = null; resolve(); }, Math.min(remaining, 100));
+        this.waiter = () => { clearTimeout(t); resolve(); };
+      });
+    }
+    const got = endsWithTail() ? null : this.buf;
+    this.buf = new Uint8Array(0);
+    return got;
   }
 
   // Like recv(), but returns null instead of throwing on timeout.
@@ -819,9 +847,17 @@ async function backup() {
     const regions = {};
     try {
       log('Entering programming mode...');
-      await link.send(ascii('PROGRAM'));
-      if (!equalBytes(await link.recv(3, CALIB_TIMEOUT), [0x51, 0x58, ACK])) {
-        log('Failed to start programming mode!', 'error');
+      let reply;
+      for (let attempt = 1; attempt <= PROGRAM_TRIES; attempt++) {
+        link.buf = new Uint8Array(0);
+        await link.send(ascii('PROGRAM'));
+        reply = await link.recvTail(PROGRAM_ACK, PROGRAM_WAIT);
+        if (!reply) break;
+        if (attempt < PROGRAM_TRIES) log('No acknowledgement yet, asking again...');
+      }
+      if (reply) {
+        const sent = [...reply.slice(-24)].map((b) => b.toString(16).padStart(2, '0')).join(' ');
+        log('Failed to start programming mode! ' + (sent ? `Radio sent: ${sent}` : 'No reply from the radio.'), 'error');
         return;
       }
       log('Programming mode acknowledged.', 'ok');

@@ -62,6 +62,13 @@ EXPECTED_MODEL = b'D168UV'
 # ----------------------------------------------------------------------------
 CALIB_BAUD = 921600
 CALIB_TIMEOUT = 3.0
+# In normal mode the radio often answers the first PROGRAM after power-on
+# with a burst of unrelated status frames (84 A9 61 ...) and no ACK; only a
+# repeated PROGRAM gets 'QX\x06'. So wait for the ACK at the end of whatever
+# arrives, and resend if it does not come.
+PROGRAM_ACK = b'QX\x06'
+PROGRAM_TRIES = 5
+PROGRAM_WAIT = 1.0               # seconds to wait for the ACK per try
 READ_CHUNK = 128
 EXPECTED_DEVICE_ID = b"ID168UV\x00V100\x00\x00\x06"
 READ_REGIONS = [
@@ -575,6 +582,25 @@ def _calib_recv(s, n):
     return buf
 
 
+def _calib_enter_program(s):
+    """Enter programming mode; returns the unexpected reply on failure."""
+    buf = b''
+    for attempt in range(1, PROGRAM_TRIES + 1):
+        s.reset_input_buffer()
+        _calib_send(s, b'PROGRAM')
+        buf = b''
+        deadline = time.monotonic() + PROGRAM_WAIT
+        while time.monotonic() < deadline:
+            if not state['backuping']:
+                raise _Cancelled()
+            buf += s.read(64)
+            if buf.endswith(PROGRAM_ACK):
+                return None
+        if attempt < PROGRAM_TRIES:
+            log('No acknowledgement yet, asking again...')
+    return buf
+
+
 def _calib_checksum(data):
     return sum(data) & 0xFF
 
@@ -619,9 +645,11 @@ def backup_worker(port, out_dir, prefix):
             return
 
         log('Entering programming mode...')
-        _calib_send(s, b'PROGRAM')
-        if _calib_recv(s, 3) != bytes.fromhex('515806'):
-            log('Failed to start programming mode!', 'error')
+        reply = _calib_enter_program(s)
+        if reply is not None:
+            log('Failed to start programming mode! '
+                + (f'Radio sent: {reply[-24:].hex(" ")}' if reply
+                   else 'No reply from the radio.'), 'error')
             return
         log('Programming mode acknowledged.', 'ok')
 
