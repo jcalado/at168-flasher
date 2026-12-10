@@ -454,19 +454,9 @@ def on_license_selected(sender, app_data):
 # ----------------------------------------------------------------------------
 # Calibration restore selection
 # ----------------------------------------------------------------------------
-def on_restore_selected(sender, app_data, user_data):
-    """user_data is the region name the dialog was opened for."""
-    region = user_data
+def load_restore_file(region, path):
+    """Validate `path` as the backup of `region` and arm it for restore."""
     size = next(s for _, s, n in READ_REGIONS if n == region)
-    # See on_firmware_selected for why we fall back to the 'selections' map.
-    path = app_data.get('file_path_name')
-    if not path or not os.path.isfile(path):
-        selections = app_data.get('selections') or {}
-        path = next(iter(selections.values()), None)
-    if not path or not os.path.isfile(path):
-        log(f'Could not determine the selected {region} file.', 'warn')
-        return
-
     error = None
     try:
         with open(path, 'rb') as f:
@@ -486,13 +476,35 @@ def on_restore_selected(sender, app_data, user_data):
         log(error, 'error')
         state['restore'].pop(region, None)
         dpg.set_value(f'restore_label_{region}', '(invalid file)')
-        update_controls()
-        return
+        return False
 
     state['restore'][region] = (path, data)
     name = os.path.basename(path)
     dpg.set_value(f'restore_label_{region}', f'{name}  ({len(data)} bytes)')
     log(f'Loaded {region} "{name}" ({len(data)} bytes).', 'ok')
+    return True
+
+
+def on_restore_selected(sender, app_data, user_data):
+    """user_data is the region name the dialog was opened for."""
+    region = user_data
+    # See on_firmware_selected for why we fall back to the 'selections' map.
+    path = app_data.get('file_path_name')
+    if not path or not os.path.isfile(path):
+        selections = app_data.get('selections') or {}
+        path = next(iter(selections.values()), None)
+    if not path or not os.path.isfile(path):
+        log(f'Could not determine the selected {region} file.', 'warn')
+        return
+
+    # Backups are written as <prefix>-<region>.bin, so picking one of a pair
+    # fills in any other region that is still empty from the same folder.
+    suffix = f'-{region}.bin'
+    if load_restore_file(region, path) and path.endswith(suffix):
+        for _, _, other in READ_REGIONS:
+            sibling = f'{path[:-len(suffix)]}-{other}.bin'
+            if other not in state['restore'] and os.path.isfile(sibling):
+                load_restore_file(other, sibling)
     update_controls()
 
 
@@ -803,10 +815,10 @@ def restore_worker(port, blobs):
                 _restore_write(s, base + offset, data[offset:offset + CHUNK])
                 done += CHUNK
                 frac = done / total
-                dpg.set_value('restore_progress', frac)
-                dpg.configure_item('restore_progress',
+                dpg.set_value('calib_progress', frac)
+                dpg.configure_item('calib_progress',
                                    overlay=f'{frac * 100:0.1f}%  ({done}/{total})')
-                dpg.set_value('restore_status', f'{name}: 0x{base + offset:08X}')
+                dpg.set_value('calib_status', f'{name}: 0x{base + offset:08X}')
             _restore_write(s, (base & RESTORE_BLOCK_MASK) + RESTORE_MARKER_OFFSET,
                            RESTORE_MARKER)
             log(f'Marked {name} bank valid.', 'ok')
@@ -819,8 +831,8 @@ def restore_worker(port, blobs):
                                + (f' (got 0x{ack[0]:02X})' if ack else ''))
         writing = False
 
-        dpg.configure_item('restore_progress', overlay='Complete')
-        dpg.set_value('restore_status', 'Restore complete. Power-cycle the radio.')
+        dpg.configure_item('calib_progress', overlay='Complete')
+        dpg.set_value('calib_status', 'Restore complete. Power-cycle the radio.')
         log(f'Calibration restore complete! Wrote {total} bytes in '
             f'{fmt_eta(time.time() - start)}. Power-cycle the radio.', 'ok')
 
@@ -831,7 +843,7 @@ def restore_worker(port, blobs):
             log('The restore did not finish, so the calibration may be only '
                 'partly written. Put the radio back in update mode and run '
                 'the restore again.', 'error')
-            dpg.set_value('restore_status', 'Restore incomplete - run it again.')
+            dpg.set_value('calib_status', 'Restore incomplete - run it again.')
         try:
             if s is not None:
                 s.close()
@@ -1074,9 +1086,9 @@ def start_restore():
 
     state['busy'] = True
     state['restoring'] = True
-    dpg.set_value('restore_progress', 0.0)
-    dpg.configure_item('restore_progress', overlay='0.0%')
-    dpg.set_value('restore_status', 'Starting...')
+    dpg.set_value('calib_progress', 0.0)
+    dpg.configure_item('calib_progress', overlay='0.0%')
+    dpg.set_value('calib_status', 'Starting...')
     dpg.configure_item('restore_button', label='Restoring...')
     update_controls()
     log(f'Starting calibration restore on {port} at {RESTORE_BAUD} baud...', 'info')
@@ -1234,19 +1246,24 @@ def build_ui():
                                      width=-1, overlay='')
                 dpg.add_text('', tag='addr_label', color=(150, 150, 150))
 
-            # -- Backup calibration ----------------------------------------
-            with dpg.tab(label='Backup calibration'):
-                dpg.add_spacer(height=4)
-                dpg.add_text('Reads the calibration and device-info regions to '
-                             '.bin files.', color=(180, 180, 180))
-                dpg.add_text('Recommended before flashing custom firmware.',
-                             color=(150, 150, 150))
-                dpg.add_spacer(height=4)
+            # -- Calibration (backup + restore) ----------------------------
+            with dpg.tab(label='Calibration'):
+                table = dict(header_row=False, borders_innerH=False,
+                             borders_outerH=False, borders_innerV=False,
+                             borders_outerV=False,
+                             policy=dpg.mvTable_SizingStretchProp)
 
-                with dpg.table(header_row=False, borders_innerH=False,
-                               borders_outerH=False, borders_innerV=False,
-                               borders_outerV=False,
-                               policy=dpg.mvTable_SizingStretchProp):
+                # Backup
+                dpg.add_spacer(height=4)
+                with dpg.group(horizontal=True):
+                    dpg.add_text('Backup', color=(140, 190, 255))
+                    dpg.add_text('- radio powered on normally',
+                                 color=(150, 150, 150))
+                dpg.add_text('Saves the calibration and device-info regions to '
+                             '.bin files.', color=(180, 180, 180))
+                dpg.add_spacer(height=2)
+
+                with dpg.table(**table):
                     dpg.add_table_column(width_fixed=True, init_width_or_weight=82)
                     dpg.add_table_column()
 
@@ -1265,7 +1282,7 @@ def build_ui():
                         dpg.add_input_text(tag='calib_prefix',
                                            default_value='at168-calib', width=-1)
 
-                dpg.add_spacer(height=6)
+                dpg.add_spacer(height=4)
                 with dpg.group(horizontal=True):
                     dpg.add_button(label='Backup calibration', tag='calib_button',
                                    callback=start_backup, enabled=False,
@@ -1275,23 +1292,19 @@ def build_ui():
                                    width=90, height=34)
 
                 dpg.add_spacer(height=4)
-                dpg.add_progress_bar(tag='calib_progress', default_value=0.0,
-                                     width=-1, overlay='')
-                dpg.add_text('', tag='calib_status', color=(150, 150, 150))
-
-            # -- Restore calibration ---------------------------------------
-            with dpg.tab(label='Restore calibration'):
-                dpg.add_spacer(height=4)
-                dpg.add_text('Writes a calibration backup back to the radio.',
-                             color=(180, 180, 180))
-                dpg.add_text('Radio must be in update mode: power off, hold '
-                             'PTT+PF2, power on.', color=(150, 150, 150))
+                dpg.add_separator()
                 dpg.add_spacer(height=4)
 
-                with dpg.table(header_row=False, borders_innerH=False,
-                               borders_outerH=False, borders_innerV=False,
-                               borders_outerV=False,
-                               policy=dpg.mvTable_SizingStretchProp):
+                # Restore
+                with dpg.group(horizontal=True):
+                    dpg.add_text('Restore', color=(140, 190, 255))
+                    dpg.add_text('- radio in update mode (hold PTT+PF2 while '
+                                 'powering on)', color=(150, 150, 150))
+                dpg.add_text('Writes a backup back to the radio it was taken '
+                             'from.', color=(180, 180, 180))
+                dpg.add_spacer(height=2)
+
+                with dpg.table(**table):
                     dpg.add_table_column(width_fixed=True, init_width_or_weight=82)
                     dpg.add_table_column()
                     for _, _, name in READ_REGIONS:
@@ -1307,15 +1320,16 @@ def build_ui():
                                              tag=f'restore_label_{name}',
                                              color=(200, 200, 120))
 
-                dpg.add_spacer(height=6)
+                dpg.add_spacer(height=4)
                 dpg.add_button(label='Restore calibration', tag='restore_button',
                                callback=confirm_restore, enabled=False,
                                width=170, height=34)
 
+                # Shared by both: only one of them can run at a time.
                 dpg.add_spacer(height=4)
-                dpg.add_progress_bar(tag='restore_progress', default_value=0.0,
+                dpg.add_progress_bar(tag='calib_progress', default_value=0.0,
                                      width=-1, overlay='')
-                dpg.add_text('', tag='restore_status', color=(150, 150, 150))
+                dpg.add_text('', tag='calib_status', color=(150, 150, 150))
 
             # -- Install license -------------------------------------------
             with dpg.tab(label='Install license'):
@@ -1363,8 +1377,8 @@ def build_ui():
                               border=True):
             pass
 
-    dpg.create_viewport(title='AT168 Flasher', width=600, height=640,
-                        min_width=520, min_height=520)
+    dpg.create_viewport(title='AT168 Flasher', width=600, height=760,
+                        min_width=520, min_height=640)
     dpg.setup_dearpygui()
     dpg.set_primary_window('primary', True)
     dpg.show_viewport()

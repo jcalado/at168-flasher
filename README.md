@@ -36,8 +36,7 @@ together.
 
 Both the desktop GUI and the web flasher can write a calibration backup (the
 2048-byte `-calibration.bin` and 512-byte `-device-info.bin` files made by
-**Backup calibration**) back to the radio from the **Restore calibration**
-tab. The radio must be in update mode first: power it off, hold PTT+PF2 and
+**Backup calibration**) back to the radio from the **Calibration** tab. The radio must be in update mode first: power it off, hold PTT+PF2 and
 power it on. Power-cycle the radio when the restore finishes. Only restore a
 backup taken from the same radio.
 

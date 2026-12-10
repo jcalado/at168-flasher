@@ -75,6 +75,7 @@
   .ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .muted { color: var(--muted); }
   .hint { margin: 0 0 4px; color: var(--hint); }
+  .section { margin: 0 0 4px; color: var(--title); font: inherit; }
   .file-label { color: var(--file); }
 
   /* Frames: buttons, combo, inputs, progress */
@@ -224,8 +225,7 @@
 
   <nav class="tabbar" role="tablist">
     <button class="tab" role="tab" id="tab-btn-fw" aria-controls="tab-fw" aria-selected="true">Flash firmware</button>
-    <button class="tab" role="tab" id="tab-btn-calib" aria-controls="tab-calib" aria-selected="false" tabindex="-1">Backup calibration</button>
-    <button class="tab" role="tab" id="tab-btn-rst" aria-controls="tab-rst" aria-selected="false" tabindex="-1">Restore calibration</button>
+    <button class="tab" role="tab" id="tab-btn-calib" aria-controls="tab-calib" aria-selected="false" tabindex="-1">Calibration</button>
     <button class="tab" role="tab" id="tab-btn-lic" aria-controls="tab-lic" aria-selected="false" tabindex="-1">Install license</button>
   </nav>
 
@@ -248,8 +248,8 @@
   </section>
 
   <section id="tab-calib" class="pane" role="tabpanel" aria-labelledby="tab-btn-calib" hidden>
-    <p class="hint">Reads the calibration and device-info regions to .bin files.</p>
-    <p class="hint muted">Recommended before flashing custom firmware.</p>
+    <h2 class="section">Backup <span class="muted">- radio powered on normally</span></h2>
+    <p class="hint">Saves the calibration and device-info regions to .bin files.</p>
     <div class="grid">
       <span>Save to</span>
       <span class="muted ellipsis">Browser downloads folder</span>
@@ -262,13 +262,11 @@
       <button id="calib-button" class="btn big w-170" disabled>Backup calibration</button>
       <button id="calib-cancel" class="btn big w-90" disabled>Cancel</button>
     </div>
-    <progress id="calib-progress" value="0" max="1"></progress>
-    <div id="calib-status" class="status"></div>
-  </section>
 
-  <section id="tab-rst" class="pane" role="tabpanel" aria-labelledby="tab-btn-rst" hidden>
-    <p class="hint">Writes a calibration backup back to the radio.</p>
-    <p class="hint muted">Radio must be in update mode: power off, hold PTT+PF2, power on.</p>
+    <div class="separator"></div>
+
+    <h2 class="section">Restore <span class="muted">- radio in update mode (hold PTT+PF2 while powering on)</span></h2>
+    <p class="hint">Writes a backup back to the radio it was taken from.</p>
     <div class="grid">
       <span>Calibration</span>
       <div class="group">
@@ -286,8 +284,10 @@
     <div class="actions">
       <button id="rst-button" class="btn big w-170" disabled>Restore calibration</button>
     </div>
-    <progress id="rst-progress" value="0" max="1"></progress>
-    <div id="rst-status" class="status"></div>
+
+    <!-- Shared by both: only one of them can run at a time. -->
+    <progress id="calib-progress" value="0" max="1"></progress>
+    <div id="calib-status" class="status"></div>
   </section>
 
   <section id="tab-lic" class="pane" role="tabpanel" aria-labelledby="tab-btn-lic" hidden>
@@ -329,6 +329,6 @@
   </form>
 </dialog>
 
-<script src="flasher.js?v=6971ab0"></script>
+<script src="flasher.js?v=9a0696d"></script>
 </body>
 </html>

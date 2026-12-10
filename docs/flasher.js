@@ -956,8 +956,8 @@ async function restore() {
   if (!ok) return;
 
   await runJob(null, async () => {
-    const progress = $('rst-progress');
-    const status = $('rst-status');
+    const progress = $('calib-progress');
+    const status = $('calib-status');
     progress.value = 0;
     status.textContent = '';
     log(`Starting calibration restore at ${RESTORE_BAUD} baud...`);
