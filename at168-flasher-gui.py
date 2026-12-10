@@ -28,6 +28,9 @@ import dearpygui.dearpygui as dpg
 import serial
 import serial.tools.list_ports
 
+# Keep in sync with the release tag and the title in docs/index.html.
+VERSION = '1.0.0'
+
 # ----------------------------------------------------------------------------
 # Flashing protocol (UPDATE / WRITE)
 # ----------------------------------------------------------------------------
@@ -1182,7 +1185,7 @@ def build_ui():
 
     with dpg.window(tag='primary'):
         # Title block
-        dpg.add_text('Anytone D168UV firmware toolkit',
+        dpg.add_text(f'Anytone D168UV firmware toolkit v{VERSION}',
                      color=(140, 190, 255))
         dpg.add_text('Copyright 2025 Dual Tachyon  -  UI by Joel Calado',
                      color=(150, 150, 150))
@@ -1377,7 +1380,7 @@ def build_ui():
                               border=True):
             pass
 
-    dpg.create_viewport(title='AT168 Flasher', width=600, height=760,
+    dpg.create_viewport(title=f'AT168 Flasher v{VERSION}', width=600, height=760,
                         min_width=520, min_height=640)
     dpg.setup_dearpygui()
     dpg.set_primary_window('primary', True)
