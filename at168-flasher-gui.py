@@ -1055,7 +1055,7 @@ def build_ui():
         # Title block
         dpg.add_text(f'Anytone D168UV firmware toolkit v{VERSION}',
                      color=(140, 190, 255))
-        dpg.add_text('Copyright 2025 Dual Tachyon  -  UI by Joel Calado',
+        dpg.add_text('Copyright 2026 Joel Calado, based on DualTachyon flasher',
                      color=(150, 150, 150))
         dpg.add_spacer(height=2)
         dpg.add_separator()
